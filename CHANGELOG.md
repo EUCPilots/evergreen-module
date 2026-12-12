@@ -1,8 +1,13 @@
 # Change log
 
+## VERSION
+
+* Add `dd-MM-yyyy` to date conversion in `ConvertTo-DateTime`
+* Add `machine` to `Get-InstallerType`
+
 ## 2611.2880.0
 
-* Udpates version string matching in `Resolve-MicrosoftFwLink`
+* Updates version string matching in `Resolve-MicrosoftFwLink`
 
 ## 2611.2877.1
 
