@@ -26,6 +26,7 @@ function Get-InstallerType {
         hybridCRT    = "HybridCRT"
         legacy       = "Legacy"
         light        = "Light"
+        machine       = "Machine"
         minimalist   = "Minimal"
         ndm          = "NonDarkMode"
         noinstaller  = "Portable"
