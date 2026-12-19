@@ -24,6 +24,7 @@ function Get-Architecture {
         "(?<![a-z0-9])64bit(?![a-z0-9])" { $architecture = "x64"; break }
         "(?<![a-z0-9])32-bit(?![a-z0-9])" { $architecture = "x86"; break }
         "(?<![a-z0-9])32bit(?![a-z0-9])" { $architecture = "x86"; break }
+        "(?<![a-z0-9])i686(?![a-z0-9])" { $architecture = "x86"; break }
         "(?<![a-z0-9])x32(?![a-z0-9])" { $architecture = "x86"; break }
         "(?<![a-z0-9])w32(?![a-z0-9])" { $architecture = "x86"; break }
         "-32(?=(?:\.[a-z]{1,5})*(?:$|[/;?#]))" { $architecture = "x86"; break }

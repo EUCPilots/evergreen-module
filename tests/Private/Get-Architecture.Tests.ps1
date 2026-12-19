@@ -28,6 +28,12 @@ Describe -Name "Get-Architecture" {
             }
         }
 
+        It "Returns x86 given an i686 URL" {
+            InModuleScope -ModuleName "Evergreen" {
+                Get-Architecture -String "https://cdn.azul.com/zulu/bin/zulu8.98.0.201-ca-fx-jre8.0.514-win_i686.zip" | Should -Be "x86"
+            }
+        }
+
         It "Returns x64 when the marker is between a product name and a numeric version" {
             InModuleScope -ModuleName "Evergreen" {
                 Get-Architecture -String "https://ardownload3.adobe.com/pub/adobe/acrobat/win/AcrobatDC/2600222031/AcroRdrDCx642600222031_MUI.exe" | Should -Be "x64"

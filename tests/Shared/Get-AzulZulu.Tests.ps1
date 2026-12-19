@@ -72,6 +72,63 @@ InModuleScope -ModuleName "Evergreen" {
             }
         }
 
+        It "Returns the latest download per image type, architecture, and file type" {
+            $script:TestAzulZuluReleases = @(
+                [PSCustomObject]@{
+                    distro_version       = @(25, 0, 2, 0)
+                    java_version         = @(25, 0, 2)
+                    openjdk_build_number = 1
+                    download_url         = "https://cdn.azul.com/zulu/bin/zulu25.30.17-ca-jdk25.0.2-win_x64.msi"
+                },
+                [PSCustomObject]@{
+                    distro_version       = @(25, 0, 2, 0)
+                    java_version         = @(25, 0, 2)
+                    openjdk_build_number = 1
+                    download_url         = "https://cdn.azul.com/zulu/bin/zulu25.30.17-ca-jre25.0.2-win_x64.msi"
+                },
+                [PSCustomObject]@{
+                    distro_version       = @(25, 0, 2, 0)
+                    java_version         = @(25, 0, 2)
+                    openjdk_build_number = 1
+                    download_url         = "https://cdn.azul.com/zulu/bin/zulu25.30.17-ca-fx-jdk25.0.2-win_x64.msi"
+                },
+                [PSCustomObject]@{
+                    distro_version       = @(24, 0, 2, 0)
+                    java_version         = @(24, 0, 2)
+                    openjdk_build_number = 1
+                    download_url         = "https://cdn.azul.com/zulu/bin/zulu24.30.17-ca-fx-jre24.0.2-win_x64.zip"
+                },
+                [PSCustomObject]@{
+                    distro_version       = @(23, 0, 2, 0)
+                    java_version         = @(23, 0, 2)
+                    openjdk_build_number = 1
+                    download_url         = "https://cdn.azul.com/zulu/bin/zulu23.30.17-ca-fx-jre23.0.2-win_x64.msi"
+                },
+                [PSCustomObject]@{
+                    distro_version       = @(23, 0, 2, 0)
+                    java_version         = @(23, 0, 2)
+                    openjdk_build_number = 1
+                    download_url         = "https://cdn.azul.com/zulu/bin/zulu23.30.17-ca-fx-jre23.0.2-win_i686.zip"
+                },
+                [PSCustomObject]@{
+                    distro_version       = @(22, 0, 2, 0)
+                    java_version         = @(22, 0, 2)
+                    openjdk_build_number = 1
+                    download_url         = "https://cdn.azul.com/zulu/bin/zulu22.30.17-ca-fx-jre22.0.2-win_i686.zip"
+                }
+            )
+            $Warnings = @()
+
+            $Results = @(Get-AzulZulu -res $res -WarningVariable Warnings)
+
+            $Results.Count | Should -Be 6
+            ($Results | Where-Object { $_.ImageType -eq "JREFX" -and $_.Architecture -eq "x64" -and $_.Type -eq "zip" }).Version | Should -Be "24.0.2.0"
+            ($Results | Where-Object { $_.ImageType -eq "JREFX" -and $_.Architecture -eq "x64" -and $_.Type -eq "msi" }).Version | Should -Be "23.0.2.0"
+            ($Results | Where-Object { $_.ImageType -eq "JREFX" -and $_.Architecture -eq "x86" -and $_.Type -eq "zip" }).Version | Should -Be "23.0.2.0"
+            ($Results.Version -join ",") | Should -Not -Match "22.0.2.0"
+            ($Warnings -join "`n") | Should -BeNullOrEmpty
+        }
+
         It "Skips releases with invalid versions and warns" {
             $script:TestAzulZuluReleases += [PSCustomObject]@{
                 distro_version = "not-a-version"
@@ -97,16 +154,17 @@ InModuleScope -ModuleName "Evergreen" {
             ($Warnings -join "`n") | Should -Match "No releases with a valid 'distro_version'"
         }
 
-        It "Skips latest releases with invalid download URLs" {
+        It "Skips releases with invalid download URLs and returns remaining valid releases" {
             $script:TestAzulZuluReleases = @(
                 [PSCustomObject]@{ distro_version = @(25, 0, 2, 0); download_url = "" },
-                [PSCustomObject]@{ distro_version = @(24, 0, 2, 0); download_url = "https://example.com/jdk.msi" }
+                [PSCustomObject]@{ distro_version = @(24, 0, 2, 0); download_url = "https://example.com/jdk24.0.2-win_x64.msi" }
             )
             $Warnings = @()
 
             $Results = @(Get-AzulZulu -res $res -WarningVariable Warnings)
 
-            $Results.Count | Should -Be 0
+            $Results.Count | Should -Be 1
+            $Results[0].Version | Should -Be "24.0.2.0"
             ($Warnings -join "`n") | Should -Match "empty 'download_url'"
         }
 

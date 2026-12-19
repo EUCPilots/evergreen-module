@@ -61,34 +61,25 @@ function Get-AzulZulu {
         return
     }
 
-    $LatestRelease = $VersionedReleases |
-        Sort-Object -Property ParsedVersion -Descending |
-        Select-Object -First 1
-    $LatestVersion = $LatestRelease.Version
-    Write-Verbose -Message "$($MyInvocation.MyCommand): found latest version: $LatestVersion"
-
-    # Filter the releases for the latest version and exclude any gzipped files
-    Write-Verbose -Message "$($MyInvocation.MyCommand): Filter for latest releases."
-    foreach ($VersionedRelease in $VersionedReleases) {
-        if ($VersionedRelease.Version -ne $LatestVersion) {
-            continue
-        }
-
+    # Prepare valid downloads before selecting the latest version for each release stream.
+    Write-Verbose -Message "$($MyInvocation.MyCommand): Filter for latest releases by image type, architecture, and file type."
+    $PreparedReleases = foreach ($VersionedRelease in $VersionedReleases) {
         $Release = $VersionedRelease.Release
         $DownloadUrl = [System.String]$Release.$DOWNLOAD_URL
         if ([System.String]::IsNullOrWhiteSpace($DownloadUrl)) {
-            Write-Warning -Message "$($MyInvocation.MyCommand): Skipping latest release with an empty '$DOWNLOAD_URL'."
+            Write-Warning -Message "$($MyInvocation.MyCommand): Skipping release with an empty '$DOWNLOAD_URL'."
             continue
         }
 
         $ParsedDownloadUri = $null
         if (-not [System.Uri]::TryCreate($DownloadUrl, [System.UriKind]::Absolute, [ref]$ParsedDownloadUri) -or
             $ParsedDownloadUri.Scheme -notin @("http", "https")) {
-            Write-Warning -Message "$($MyInvocation.MyCommand): Skipping latest release with an invalid HTTP or HTTPS '$DOWNLOAD_URL' [$DownloadUrl]."
+            Write-Warning -Message "$($MyInvocation.MyCommand): Skipping release with an invalid HTTP or HTTPS '$DOWNLOAD_URL' [$DownloadUrl]."
             continue
         }
 
         if ($ParsedDownloadUri.AbsolutePath -match '(?i)\.gz$') {
+            Write-Verbose -Message "$($MyInvocation.MyCommand): Skipping release with a '.gz' file extension [$DownloadUrl]."
             continue
         }
 
@@ -106,20 +97,48 @@ function Get-AzulZulu {
         }
 
         $Architecture = Get-Architecture -String $DownloadUrl
-        if ($Architecture -eq "x86" -and $DownloadUrl -notmatch '(?i)(?<![a-z0-9])(?:nt32|32-bit|32bit|x32|w32|x86|win32)(?![a-z0-9])|(?<![a-z0-9])-32(?=(?:\.[a-z]{1,5})*(?:$|[/;?#]))') {
-            Write-Warning -Message "$($MyInvocation.MyCommand): Could not determine architecture from latest release URI [$DownloadUrl]."
+        if ($Architecture -eq "x86" -and $DownloadUrl -notmatch '(?i)(?<![a-z0-9])(?:nt32|32-bit|32bit|x32|w32|x86|win32|i686)(?![a-z0-9])|(?<![a-z0-9])-32(?=(?:\.[a-z]{1,5})*(?:$|[/;?#]))') {
+            Write-Warning -Message "$($MyInvocation.MyCommand): Could not determine architecture from release URI [$DownloadUrl]."
             $Architecture = "Unknown"
         }
 
-        # Output a custom object with release info
-        $PSObject = [PSCustomObject]@{
-            Version      = $VersionedRelease.Version
-            JavaVersion  = "$($Release.java_version -join ".")$(if ($null -ne $Release.openjdk_build_number) { "+$($Release.openjdk_build_number)" })"
-            ImageType    = $ImageType
-            Architecture = $Architecture
-            Type         = Get-FileType -File $DownloadUrl
-            URI          = $DownloadUrl
+        [PSCustomObject]@{
+            Release       = $Release
+            Version       = $VersionedRelease.Version
+            ParsedVersion = $VersionedRelease.ParsedVersion
+            ImageType     = $ImageType
+            Architecture  = $Architecture
+            Type          = Get-FileType -File $DownloadUrl
+            URI           = $DownloadUrl
         }
-        Write-Output -InputObject $PSObject
+    }
+
+    Write-Verbose -Message "$($MyInvocation.MyCommand): Processing prepared releases."
+    foreach ($ReleaseGroup in $PreparedReleases | Group-Object -Property ImageType, Architecture, Type) {
+        Write-Verbose -Message "$($MyInvocation.MyCommand): Processing release group [$($ReleaseGroup.Name)]."
+        $LatestRelease = $ReleaseGroup.Group |
+            Sort-Object -Property ParsedVersion -Descending |
+            Select-Object -First 1
+        Write-Verbose -Message "$($MyInvocation.MyCommand): found latest version [$($LatestRelease.Version)] for [$($ReleaseGroup.Name)]."
+
+        foreach ($VersionedRelease in $ReleaseGroup.Group) {
+            if ($VersionedRelease.ParsedVersion -ne $LatestRelease.ParsedVersion) {
+                continue
+            }
+
+            $Release = $VersionedRelease.Release
+            $DownloadUrl = $VersionedRelease.URI
+
+            # Output a custom object with release info
+            $PSObject = [PSCustomObject]@{
+                Version      = $VersionedRelease.Version
+                JavaVersion  = "$($Release.java_version -join ".")$(if ($null -ne $Release.openjdk_build_number) { "+$($Release.openjdk_build_number)" })"
+                ImageType    = $VersionedRelease.ImageType
+                Architecture = $VersionedRelease.Architecture
+                Type         = $VersionedRelease.Type
+                URI          = $DownloadUrl
+            }
+            Write-Output -InputObject $PSObject
+        }
     }
 }
